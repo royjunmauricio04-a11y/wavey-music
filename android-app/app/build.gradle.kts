@@ -9,13 +9,15 @@ android {
     compileSdk = 35
 
     val spotifyClientId = providers.gradleProperty("spotifyClientId").orElse("").get()
+    val buildVersionCode = providers.gradleProperty("versionCode").orElse("1").get().toInt()
+    val buildVersionName = providers.gradleProperty("versionName").orElse("0.1.0").get()
 
     defaultConfig {
         applicationId = "com.royjunmauricio.litetone"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = buildVersionCode
+        versionName = buildVersionName
     }
 
     buildTypes {

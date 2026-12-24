@@ -285,6 +285,7 @@ private fun SettingsScreen(
             Spacer(Modifier.height(26.dp))
             Text("Settings", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
             Text("Shape LiteTone around your listening.", color = Mist, fontSize = 15.sp)
+            Text("LiteTone v${BuildConfig.VERSION_NAME}", color = Lime, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(22.dp))
             Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp)) {
