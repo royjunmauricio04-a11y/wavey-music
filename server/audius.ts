@@ -208,6 +208,15 @@ function dedupeTracks(tracks: Track[]): Track[] {
   });
 }
 
+const NON_SONG_TERMS = /\b(beat|instrumental|type\s*beat|karaoke|acapella|a\s*cappella|remix|mix|mixtape|dj\s*set|podcast|meditation|soundscape|soundtrack|loop|sample|freestyle)\b/i;
+
+function songOnly(tracks: Track[]): Track[] {
+  return tracks.filter(track => {
+    const text = `${track.title} ${track.description ?? ""}`;
+    return track.duration >= 90 && !NON_SONG_TERMS.test(text);
+  });
+}
+
 /* ---------- public API ---------- */
 type List<T> = { data: T[] };
 
@@ -217,7 +226,7 @@ export async function trendingTracks(opts: { genre?: string; time?: "week" | "mo
     time: opts.time ?? "week",
     limit: opts.limit ?? 50,
   });
-  return dedupeTracks(body.data.map(normTrack));
+  return songOnly(dedupeTracks(body.data.map(normTrack)));
 }
 
 export async function latestTracks(opts: { genre?: string; limit?: number } = {}) {
@@ -225,12 +234,12 @@ export async function latestTracks(opts: { genre?: string; limit?: number } = {}
     genre: opts.genre,
     limit: opts.limit ?? 40,
   });
-  return dedupeTracks(body.data.map(normTrack));
+  return songOnly(dedupeTracks(body.data.map(normTrack)));
 }
 
 export async function undergroundTracks(limit = 30) {
   const body = await audiusGet<List<RawTrack>>("/tracks/trending/underground", { limit });
-  return dedupeTracks(body.data.map(normTrack));
+  return songOnly(dedupeTracks(body.data.map(normTrack)));
 }
 
 export async function trendingPlaylists(limit = 12) {

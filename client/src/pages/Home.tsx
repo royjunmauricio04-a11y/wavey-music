@@ -81,12 +81,12 @@ export default function Home() {
         ))}
       </SectionRow>
 
-      {/* Trending tracks */}
+      {/* Popular songs */}
       <section className="mb-10">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-xl font-bold tracking-tight sm:text-2xl">Trending now</h2>
-            <p className="text-sm text-muted-foreground">The tracks the Audius community is playing most</p>
+            <h2 className="font-display text-xl font-bold tracking-tight sm:text-2xl">Popular songs</h2>
+            <p className="text-sm text-muted-foreground">Songs listeners are playing most on Audius</p>
           </div>
           <Tabs value={range} onValueChange={v => setRange(v as "week" | "month")}>
             <TabsList>
@@ -103,7 +103,7 @@ export default function Home() {
           <div className="rounded-xl bg-card/40 p-2">
             <TrackRowHeader />
             {topTracks.map((track, i) => (
-              <TrackRow key={track.id} track={track} index={i} tracks={trending.data ?? []} context="Trending now" />
+              <TrackRow key={track.id} track={track} index={i} tracks={trending.data ?? []} context="Popular songs" />
             ))}
           </div>
         )}
@@ -136,11 +136,11 @@ export default function Home() {
         </SectionRow>
       )}
 
-      {/* Underground */}
-      <SectionRow title="Underground rising" subtitle="Hidden gems before they blow up">
+      {/* More songs */}
+      <SectionRow title="More songs" subtitle="More music to discover">
         {underground.isLoading && <CardSkeletonRow count={5} />}
         {underground.data?.map(track => (
-          <TrackCard key={track.id} track={track} tracks={underground.data ?? []} context="Underground rising" />
+          <TrackCard key={track.id} track={track} tracks={underground.data ?? []} context="More songs" />
         ))}
       </SectionRow>
 
