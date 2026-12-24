@@ -43,3 +43,30 @@ React 19 + Vite + Tailwind 4 + wouter (client), Express + tRPC (server), Drizzle
 **Wordmark & Logo**: "Wavey" in Space Grotesk Bold with a gradient wave glyph (three stacked sine strokes) replacing the "w" dot motif.
 
 **Signature Brand Color**: Wave Violet `#7B5CFF`.
+
+## LiteTone native Android architecture
+
+LiteTone is a native Kotlin/Jetpack Compose Android client in `android-app/`. The existing React/Express application remains preserved as the backend and web legacy surface; it is not wrapped inside the Android app.
+
+### App layers
+
+- `core/model` — provider-neutral `LiteTrack`, `LiteArtist`, `LiteAlbum`, `LitePlaylist`, `LyricsDocument`, `QueueState`, and library models.
+- `core/provider` — stable contracts for Metadata, Audio, Lyrics, and Scrobble providers. Providers return normalized models and never leak provider-specific IDs into UI code.
+- `data/spotify` — Spotify OAuth Authorization Code with PKCE, token storage, catalog metadata, and current-user library endpoints. Spotify credentials and refresh-token exchange remain server-side where required; Spotify is not treated as an audio source.
+- `data/audius` and `data/jamendo` — legal open-audio implementations that resolve normalized tracks to playable full-length stream URLs and optional downloads.
+- `data/lyrics` — LRCLIB-compatible lyrics lookup with synced LRC parsing and plain-text fallback. Missing or unmatched lyrics are represented as an explicit unavailable state.
+- `player` — Media3/ExoPlayer-backed foreground playback service with queue, shuffle, repeat, seek, persistence, media notification, headset controls, and background playback.
+- `library` — local Room-backed liked songs, personal playlists, recently played, downloads metadata, and sync merge state.
+- `ui` — original LiteTone screens and components: Home, Search, Artist, Album, Playlist, Library, Downloads, full player, queue, lyrics, plugin manager, and Settings.
+
+### Provider contracts
+
+Every provider is independently replaceable and must declare its category, capabilities, authentication requirement, and legal playback/download constraints. The resolver maps Spotify metadata to one or more audio-provider candidates by title, artist, duration, and artwork confidence; it never fabricates a match. A track can therefore be visible in the user's Spotify library while correctly reporting that no legal playable source is currently available.
+
+### Playback and lyrics behavior
+
+The player is ad-free at the LiteTone application layer. It supports full-length streams supplied by configured legal providers, but it does not extract or proxy restricted Spotify audio. Lyrics use a synced timeline when an LRC result is available, with a Plain mode and a clear unavailable state otherwise.
+
+### Delivery and quality gate
+
+GitHub Actions builds a real debug APK and publishes it as the rolling `litetone-debug` GitHub Release asset. A feature is not considered complete until it has a real data path, loading/error/empty states, and Android-device validation; a visual placeholder is not presented as finished functionality.
