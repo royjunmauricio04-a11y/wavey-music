@@ -1,0 +1,321 @@
+package com.royjunmauricio.litetone
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val Ink = Color(0xFF0C0F12)
+private val Panel = Color(0xFF151A1F)
+private val PanelSoft = Color(0xFF20262C)
+private val Lime = Color(0xFFB9F227)
+private val Mist = Color(0xFFB5BEC7)
+
+private data class NavItem(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
+private data class Plugin(val group: String, val name: String, val detail: String, val color: Color)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { LiteToneApp() }
+    }
+}
+
+@Composable
+private fun LiteToneApp() {
+    var selected by remember { mutableStateOf(0) }
+    var playing by remember { mutableStateOf(false) }
+    var showPlugins by remember { mutableStateOf(false) }
+    val nav = listOf(
+        NavItem("Home", Icons.Default.Home),
+        NavItem("Search", Icons.Default.Search),
+        NavItem("Library", Icons.Default.LibraryMusic),
+        NavItem("Settings", Icons.Default.Settings),
+    )
+
+    MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme(background = Ink, surface = Panel, primary = Lime)) {
+        Surface(modifier = Modifier.fillMaxSize(), color = Ink) {
+            Scaffold(
+                containerColor = Ink,
+                bottomBar = {
+                    Column {
+                        MiniPlayer(playing, { playing = !playing })
+                        NavigationBar(containerColor = Panel, modifier = Modifier.navigationBarsPadding()) {
+                            nav.forEachIndexed { index, item ->
+                                NavigationBarItem(
+                                    selected = selected == index,
+                                    onClick = { selected = index },
+                                    icon = { Icon(item.icon, contentDescription = item.label) },
+                                    label = { Text(item.label, fontSize = 11.sp) },
+                                )
+                            }
+                        }
+                    }
+                },
+            ) { padding ->
+                when (selected) {
+                    0 -> HomeScreen(padding, playing, { playing = true })
+                    1 -> SearchScreen(padding, { playing = true })
+                    2 -> LibraryScreen(padding)
+                    else -> SettingsScreen(padding, { showPlugins = true })
+                }
+            }
+        }
+    }
+
+    if (showPlugins) {
+        PluginManager(onDismiss = { showPlugins = false })
+    }
+}
+
+@Composable
+private fun HomeScreen(padding: androidx.compose.foundation.layout.PaddingValues, playing: Boolean, onPlay: () -> Unit) {
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
+        item {
+            Spacer(Modifier.height(26.dp))
+            Text("LITETONE", color = Lime, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+            Text("Find your next sound.", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Text("A calmer way to listen.", color = Mist, fontSize = 15.sp)
+            Spacer(Modifier.height(24.dp))
+            SectionTitle("Made for your day", "Fresh picks from your providers")
+            Spacer(Modifier.height(12.dp))
+        }
+        item { FeatureCard("New releases", "Open music from independent artists", Lime, Icons.Default.MusicNote, onPlay) }
+        item { Spacer(Modifier.height(22.dp)); SectionTitle("Your rotation", "Saved and recently played") }
+        items(listOf("Late Night Drive", "Soft Focus", "Weekend Finds")) { title -> TrackRow(title, "LiteTone selection", onPlay) }
+        item { Spacer(Modifier.height(24.dp)); SectionTitle("Popular songs", "Played most by listeners") }
+        items(listOf("Golden Hour", "Afterglow", "Quiet Motion")) { title -> TrackRow(title, "Open music provider", onPlay) }
+        item { Spacer(Modifier.height(28.dp)) }
+    }
+}
+
+@Composable
+private fun SearchScreen(padding: androidx.compose.foundation.layout.PaddingValues, onPlay: () -> Unit) {
+    var query by remember { mutableStateOf("") }
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
+        item {
+            Spacer(Modifier.height(26.dp))
+            Text("Search", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(16.dp))
+            Surface(color = PanelSoft, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    Icon(Icons.Default.Search, null, tint = Mist)
+                    androidx.compose.material3.OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        placeholder = { Text("Songs, artists, albums…", color = Mist) },
+                        singleLine = true,
+                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color.Transparent,
+                            unfocusedBorderColor = Color.Transparent,
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+            Spacer(Modifier.height(22.dp))
+            if (query.isBlank()) {
+                Text("Search your connected providers", color = Mist, fontSize = 15.sp)
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+        if (query.isNotBlank()) {
+            items(listOf("${query.trim()} — song result", "${query.trim()} — artist result")) { title -> TrackRow(title, "Search result", onPlay) }
+        }
+    }
+}
+
+@Composable
+private fun LibraryScreen(padding: androidx.compose.foundation.layout.PaddingValues) {
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
+        item {
+            Spacer(Modifier.height(26.dp))
+            Text("Your library", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Text("Keep the music that matters close.", color = Mist, fontSize = 15.sp)
+            Spacer(Modifier.height(22.dp))
+        }
+        items(listOf("Liked songs", "Your playlists", "Recently played", "Downloads")) { title ->
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(16.dp)) {
+                    Icon(Icons.Default.LibraryMusic, null, tint = Lime, modifier = Modifier.size(28.dp))
+                    Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 14.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsScreen(padding: androidx.compose.foundation.layout.PaddingValues, onPlugins: () -> Unit) {
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
+        item {
+            Spacer(Modifier.height(26.dp))
+            Text("Settings", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Text("Shape LiteTone around your listening.", color = Mist, fontSize = 15.sp)
+            Spacer(Modifier.height(22.dp))
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Person, null, tint = Lime, modifier = Modifier.size(30.dp))
+                        Column(Modifier.padding(start = 14.dp)) {
+                            Text("Spotify account", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text("Connect to sync playlists and albums", color = Mist, fontSize = 13.sp)
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    OutlinedButton(onClick = {}, modifier = Modifier.fillMaxWidth()) { Text("Connect Spotify") }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().clickable { onPlugins() }) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(18.dp)) {
+                    Icon(Icons.Default.QueueMusic, null, tint = Lime, modifier = Modifier.size(30.dp))
+                    Column(Modifier.padding(start = 14.dp)) {
+                        Text("Plugin Manager", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Metadata · Audio · Lyrics · Scrobble", color = Mist, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PluginManager(onDismiss: () -> Unit) {
+    val plugins = listOf(
+        Plugin("Metadata", "Spotify", "Songs, albums, artists and search", Color(0xFF58D46F)),
+        Plugin("Audio", "Jamendo + Audius", "Open music playback", Color(0xFF6B73FF)),
+        Plugin("Lyrics", "LRCLIB", "Synced lyrics when available", Color(0xFFE2AD5B)),
+        Plugin("Scrobble", "None", "Listening history", Color(0xFFB576D6)),
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Panel,
+        title = { Text("Plugin Manager", color = Color.White, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Choose how LiteTone discovers and plays music.", color = Mist, fontSize = 13.sp)
+                plugins.forEach { plugin ->
+                    Surface(color = PanelSoft, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(12.dp)) {
+                            Box(Modifier.size(38.dp).background(plugin.color, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.MusicNote, null, tint = Color.White)
+                            }
+                            Column(Modifier.padding(start = 12.dp)) {
+                                Text(plugin.group, color = Mist, fontSize = 12.sp)
+                                Text(plugin.name, color = Color.White, fontWeight = FontWeight.Bold)
+                                Text(plugin.detail, color = Mist, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Done", color = Lime) } },
+    )
+}
+
+@Composable
+private fun MiniPlayer(playing: Boolean, onToggle: () -> Unit) {
+    Surface(color = PanelSoft, modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)) {
+            Box(Modifier.size(44.dp).background(Lime.copy(alpha = 0.22f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Album, null, tint = Lime)
+            }
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text("Nothing playing", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text("Choose a song to start", color = Mist, fontSize = 11.sp)
+            }
+            IconButton(onClick = onToggle) { Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Color.White) }
+            IconButton(onClick = {}) { Icon(Icons.Default.SkipNext, null, tint = Mist) }
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(title: String, subtitle: String) {
+    Column {
+        Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text(subtitle, color = Mist, fontSize = 13.sp)
+    }
+}
+
+@Composable
+private fun FeatureCard(title: String, subtitle: String, accent: Color, icon: androidx.compose.ui.graphics.vector.ImageVector, onPlay: () -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth().clickable { onPlay() }) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(18.dp)) {
+            Box(Modifier.size(62.dp).background(accent.copy(alpha = 0.2f), RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = accent, modifier = Modifier.size(30.dp)) }
+            Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                Text(title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(subtitle, color = Mist, fontSize = 13.sp)
+            }
+            Icon(Icons.Default.PlayArrow, null, tint = accent, modifier = Modifier.size(30.dp))
+        }
+    }
+}
+
+@Composable
+private fun TrackRow(title: String, subtitle: String, onPlay: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { onPlay() }.padding(vertical = 10.dp)) {
+        Box(Modifier.size(46.dp).background(PanelSoft, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.MusicNote, null, tint = Lime) }
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = Mist, fontSize = 12.sp)
+        }
+        IconButton(onClick = onPlay) { Icon(Icons.Default.PlayArrow, null, tint = Lime) }
+    }
+}
