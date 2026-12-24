@@ -1,5 +1,6 @@
 package com.royjunmauricio.litetone
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -46,6 +47,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,9 +55,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.lifecycleScope
+import com.royjunmauricio.litetone.data.spotify.SpotifyController
+import com.royjunmauricio.litetone.data.spotify.SpotifyUiState
+import kotlinx.coroutines.launch
 
 private val Ink = Color(0xFF0C0F12)
 private val Panel = Color(0xFF151A1F)
@@ -67,17 +74,37 @@ private data class NavItem(val label: String, val icon: androidx.compose.ui.grap
 private data class Plugin(val group: String, val name: String, val detail: String, val color: Color)
 
 class MainActivity : ComponentActivity() {
+    private lateinit var spotify: SpotifyController
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { LiteToneApp() }
+        spotify = SpotifyController(this)
+        handleSpotifyIntent(intent)
+        setContent { LiteToneApp(spotify) }
+        lifecycleScope.launch { spotify.loadLibrary() }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleSpotifyIntent(intent)
+    }
+
+    private fun handleSpotifyIntent(intent: Intent?) {
+        val uri = intent?.data ?: return
+        if (uri.scheme == "litetone" && uri.host == "spotify") {
+            lifecycleScope.launch { spotify.handleCallback(uri) }
+        }
     }
 }
 
 @Composable
-private fun LiteToneApp() {
+private fun LiteToneApp(spotify: SpotifyController) {
     var selected by remember { mutableStateOf(0) }
     var playing by remember { mutableStateOf(false) }
     var showPlugins by remember { mutableStateOf(false) }
+    val spotifyState by spotify.state.collectAsState()
+    val context = LocalContext.current
     val nav = listOf(
         NavItem("Home", Icons.Default.Home),
         NavItem("Search", Icons.Default.Search),
@@ -108,8 +135,14 @@ private fun LiteToneApp() {
                 when (selected) {
                     0 -> HomeScreen(padding, playing, { playing = true })
                     1 -> SearchScreen(padding, { playing = true })
-                    2 -> LibraryScreen(padding)
-                    else -> SettingsScreen(padding, { showPlugins = true })
+                    2 -> LibraryScreen(padding, spotifyState)
+                    else -> SettingsScreen(
+                        padding = padding,
+                        spotifyState = spotifyState,
+                        onLogin = { context.startActivity(spotify.loginIntent()) },
+                        onRefresh = { context.startActivity(spotify.loginIntent()) },
+                        onPlugins = { showPlugins = true },
+                    )
                 }
             }
         }
@@ -169,18 +202,27 @@ private fun SearchScreen(padding: androidx.compose.foundation.layout.PaddingValu
             }
             Spacer(Modifier.height(22.dp))
             if (query.isBlank()) {
-                Text("Search your connected providers", color = Mist, fontSize = 15.sp)
+                Text("Sign in with Spotify to search your catalog", color = Mist, fontSize = 15.sp)
                 Spacer(Modifier.height(16.dp))
             }
         }
         if (query.isNotBlank()) {
-            items(listOf("${query.trim()} — song result", "${query.trim()} — artist result")) { title -> TrackRow(title, "Search result", onPlay) }
+            item { Text("Spotify search will appear after account connection", color = Mist, fontSize = 14.sp) }
         }
     }
 }
 
 @Composable
-private fun LibraryScreen(padding: androidx.compose.foundation.layout.PaddingValues) {
+private fun LibraryScreen(padding: androidx.compose.foundation.layout.PaddingValues, spotifyState: SpotifyUiState) {
+    val sections = when (spotifyState) {
+        is SpotifyUiState.SignedIn -> listOf(
+            "Liked songs (${spotifyState.likedSongs.size})",
+            "Your playlists (${spotifyState.playlists.size})",
+            "Recently played",
+            "Downloads",
+        )
+        else -> listOf("Liked songs", "Your playlists", "Recently played", "Downloads")
+    }
     LazyColumn(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
         item {
             Spacer(Modifier.height(26.dp))
@@ -188,7 +230,7 @@ private fun LibraryScreen(padding: androidx.compose.foundation.layout.PaddingVal
             Text("Keep the music that matters close.", color = Mist, fontSize = 15.sp)
             Spacer(Modifier.height(22.dp))
         }
-        items(listOf("Liked songs", "Your playlists", "Recently played", "Downloads")) { title ->
+        items(sections) { title ->
             Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(16.dp)) {
                     Icon(Icons.Default.LibraryMusic, null, tint = Lime, modifier = Modifier.size(28.dp))
@@ -200,7 +242,13 @@ private fun LibraryScreen(padding: androidx.compose.foundation.layout.PaddingVal
 }
 
 @Composable
-private fun SettingsScreen(padding: androidx.compose.foundation.layout.PaddingValues, onPlugins: () -> Unit) {
+private fun SettingsScreen(
+    padding: androidx.compose.foundation.layout.PaddingValues,
+    spotifyState: SpotifyUiState,
+    onLogin: () -> Unit,
+    onRefresh: () -> Unit,
+    onPlugins: () -> Unit,
+) {
     LazyColumn(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
         item {
             Spacer(Modifier.height(26.dp))
@@ -213,11 +261,25 @@ private fun SettingsScreen(padding: androidx.compose.foundation.layout.PaddingVa
                         Icon(Icons.Default.Person, null, tint = Lime, modifier = Modifier.size(30.dp))
                         Column(Modifier.padding(start = 14.dp)) {
                             Text("Spotify account", color = Color.White, fontWeight = FontWeight.Bold)
-                            Text("Connect to sync playlists and albums", color = Mist, fontSize = 13.sp)
+                            Text(
+                                when (spotifyState) {
+                                    is SpotifyUiState.SignedIn -> "Signed in as ${spotifyState.user.displayName}"
+                                    is SpotifyUiState.SigningIn -> "Connecting to Spotify…"
+                                    is SpotifyUiState.Error -> spotifyState.message
+                                    SpotifyUiState.SignedOut -> "Connect to sync playlists and albums"
+                                },
+                                color = Mist,
+                                fontSize = 13.sp,
+                            )
                         }
                     }
                     Spacer(Modifier.height(16.dp))
-                    OutlinedButton(onClick = {}, modifier = Modifier.fillMaxWidth()) { Text("Connect Spotify") }
+                    OutlinedButton(
+                        onClick = if (spotifyState is SpotifyUiState.SignedIn) onRefresh else onLogin,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(if (spotifyState is SpotifyUiState.SignedIn) "Refresh library" else "Connect Spotify")
+                    }
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -238,7 +300,7 @@ private fun SettingsScreen(padding: androidx.compose.foundation.layout.PaddingVa
 private fun PluginManager(onDismiss: () -> Unit) {
     val plugins = listOf(
         Plugin("Metadata", "Spotify", "Songs, albums, artists and search", Color(0xFF58D46F)),
-        Plugin("Audio", "Jamendo + Audius", "Open music playback", Color(0xFF6B73FF)),
+        Plugin("Audio", "Spotify playback", "Uses Spotify-supported playback controls", Color(0xFF6B73FF)),
         Plugin("Lyrics", "LRCLIB", "Synced lyrics when available", Color(0xFFE2AD5B)),
         Plugin("Scrobble", "None", "Listening history", Color(0xFFB576D6)),
     )

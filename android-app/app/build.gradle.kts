@@ -8,6 +8,8 @@ android {
     namespace = "com.royjunmauricio.litetone"
     compileSdk = 35
 
+    val spotifyClientId = providers.gradleProperty("spotifyClientId").orElse("").get()
+
     defaultConfig {
         applicationId = "com.royjunmauricio.litetone"
         minSdk = 26
@@ -28,7 +30,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+    defaultConfig {
+        buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"$spotifyClientId\"")
+    }
 }
 
 dependencies {
@@ -39,6 +47,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-session:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")
