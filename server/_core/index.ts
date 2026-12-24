@@ -6,6 +6,7 @@ import { registerOAuthRoutes } from "./oauth";
 import { publicPlatformScript } from "./publicConfig";
 import { appRouter } from "../routers";
 import { getDownloadUrl, getStreamUrl } from "../audius";
+import * as jamendo from "../jamendo";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 
@@ -24,13 +25,14 @@ async function startServer() {
   app.get("/api/stream/:id", async (req, res) => {
     try {
       const id = String(req.params.id);
-      if (!/^[A-Za-z0-9]{1,64}$/.test(id)) {
+      if (!jamendo.isJamendoId(id) && !/^[A-Za-z0-9]{1,64}$/.test(id)) {
         res.status(400).json({ error: "Invalid track id" });
         return;
       }
       const headers: Record<string, string> = {};
       if (req.headers.range) headers.Range = String(req.headers.range);
-      const upstream = await fetch(await getStreamUrl(id), { headers, redirect: "follow" });
+      const streamUrl = jamendo.isJamendoId(id) ? await jamendo.getStreamUrl(id) : await getStreamUrl(id);
+      const upstream = await fetch(streamUrl, { headers, redirect: "follow" });
       if (!upstream.ok && upstream.status !== 206) {
         res.status(502).json({ error: "Stream unavailable" });
         return;
@@ -63,11 +65,12 @@ async function startServer() {
   app.get("/api/download/:id", async (req, res) => {
     try {
       const id = String(req.params.id);
-      if (!/^[A-Za-z0-9]{1,64}$/.test(id)) {
+      if (!jamendo.isJamendoId(id) && !/^[A-Za-z0-9]{1,64}$/.test(id)) {
         res.status(400).json({ error: "Invalid track id" });
         return;
       }
-      const upstream = await fetch(await getDownloadUrl(id), { redirect: "follow" });
+      const downloadUrl = jamendo.isJamendoId(id) ? await jamendo.getDownloadUrl(id) : await getDownloadUrl(id);
+      const upstream = await fetch(downloadUrl, { redirect: "follow" });
       if (!upstream.ok || !upstream.body) {
         res.status(502).json({ error: "Download unavailable" });
         return;
