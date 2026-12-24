@@ -23,12 +23,16 @@ class SpotifyController(context: Context) {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences("spotify_session", Context.MODE_PRIVATE)
     private val auth = SpotifyAuthManager(SpotifyAuthConfig(BuildConfig.SPOTIFY_CLIENT_ID))
-    private var pkce: SpotifyPkceSession? = null
+    private var pkce: SpotifyPkceSession? = restorePkce()
     private val _state = MutableStateFlow<SpotifyUiState>(if (prefs.getString("access_token", null).isNullOrBlank()) SpotifyUiState.SignedOut else SpotifyUiState.SigningIn)
     val state: StateFlow<SpotifyUiState> = _state.asStateFlow()
 
     fun loginIntent(): Intent {
         pkce = auth.createSession()
+        prefs.edit {
+            putString("pkce_verifier", pkce?.verifier)
+            putString("pkce_state", pkce?.state)
+        }
         _state.value = SpotifyUiState.SigningIn
         return Intent(Intent.ACTION_VIEW, auth.authorizationUri(pkce!!))
     }
@@ -36,21 +40,29 @@ class SpotifyController(context: Context) {
     suspend fun handleCallback(uri: Uri): Boolean {
         val error = uri.getQueryParameter("error")
         if (error != null) {
+            clearPkce()
             _state.value = SpotifyUiState.Error("Spotify login cancelled")
             return false
         }
         val code = uri.getQueryParameter("code") ?: return false
         val session = pkce ?: return false
+        if (uri.getQueryParameter("state") != session.state) {
+            clearPkce()
+            _state.value = SpotifyUiState.Error("Spotify login could not be verified")
+            return false
+        }
         return try {
             val token = auth.exchangeCode(code, session)
             prefs.edit {
                 putString("access_token", token.accessToken)
                 token.refreshToken?.let { putString("refresh_token", it) }
             }
+            clearPkce()
             loadLibrary()
             true
         } catch (error: Exception) {
-            _state.value = SpotifyUiState.Error("Spotify login failed")
+            clearPkce()
+            _state.value = SpotifyUiState.Error("Spotify login failed: ${error.message ?: "try again"}")
             false
         }
     }
@@ -84,5 +96,19 @@ class SpotifyController(context: Context) {
         prefs.edit { clear() }
         pkce = null
         _state.value = SpotifyUiState.SignedOut
+    }
+
+    private fun restorePkce(): SpotifyPkceSession? {
+        val verifier = prefs.getString("pkce_verifier", null) ?: return null
+        val state = prefs.getString("pkce_state", null) ?: return null
+        return SpotifyPkceSession(verifier = verifier, challenge = "", state = state)
+    }
+
+    private fun clearPkce() {
+        pkce = null
+        prefs.edit {
+            remove("pkce_verifier")
+            remove("pkce_state")
+        }
     }
 }

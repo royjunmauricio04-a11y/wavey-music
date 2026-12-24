@@ -171,7 +171,7 @@ private fun LiteToneApp(spotify: SpotifyController) {
             onDismiss = { showUpdate = false },
             onDownload = {
                 showUpdate = false
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/royjunmauricio04-a11y/wavey-music/releases/download/litetone-debug/app-debug.apk")))
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/royjunmauricio04-a11y/wavey-music/releases/download/litetone-debug/LiteTone.apk")))
             },
         )
     }
@@ -388,10 +388,10 @@ private fun PluginManager(onDismiss: () -> Unit) {
 
 @Composable
 private fun MiniPlayer(playing: Boolean, onToggle: () -> Unit) {
-    Surface(color = PanelSoft, modifier = Modifier.fillMaxWidth()) {
+    Surface(color = Color(0xFF1C2526), modifier = Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)) {
-            Box(Modifier.size(44.dp).background(Lime.copy(alpha = 0.22f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Album, null, tint = Lime)
+            Box(Modifier.size(48.dp).background(Brush.linearGradient(listOf(Lime, Color(0xFF597A58))), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Album, null, tint = Ink, modifier = Modifier.size(27.dp))
             }
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text("Nothing playing", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
@@ -413,14 +413,16 @@ private fun SectionTitle(title: String, subtitle: String) {
 
 @Composable
 private fun FeatureCard(title: String, subtitle: String, accent: Color, icon: androidx.compose.ui.graphics.vector.ImageVector, onPlay: () -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth().clickable { onPlay() }) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(18.dp)) {
-            Box(Modifier.size(62.dp).background(accent.copy(alpha = 0.2f), RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = accent, modifier = Modifier.size(30.dp)) }
+    Card(colors = CardDefaults.cardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth().clickable { onPlay() }) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.background(Brush.linearGradient(listOf(Color(0xFF4E693F), Color(0xFF1D2C25))), RoundedCornerShape(24.dp)).padding(20.dp)) {
+            Box(Modifier.size(68.dp).background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(20.dp)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = Color.White, modifier = Modifier.size(34.dp)) }
             Column(Modifier.weight(1f).padding(start = 16.dp)) {
-                Text(title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text(subtitle, color = Mist, fontSize = 13.sp)
+                Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(subtitle, color = Color.White.copy(alpha = 0.72f), fontSize = 13.sp)
             }
-            Icon(Icons.Default.PlayArrow, null, tint = accent, modifier = Modifier.size(30.dp))
+            Box(Modifier.size(42.dp).background(Color.White, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.PlayArrow, null, tint = Ink, modifier = Modifier.size(26.dp))
+            }
         }
     }
 }
@@ -428,7 +430,7 @@ private fun FeatureCard(title: String, subtitle: String, accent: Color, icon: an
 @Composable
 private fun TrackRow(title: String, subtitle: String, onPlay: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { onPlay() }.padding(vertical = 10.dp)) {
-        Box(Modifier.size(46.dp).background(PanelSoft, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.MusicNote, null, tint = Lime) }
+        Box(Modifier.size(50.dp).background(Color(0xFF242C31), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.MusicNote, null, tint = Lime) }
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
             Text(subtitle, color = Mist, fontSize = 12.sp)
