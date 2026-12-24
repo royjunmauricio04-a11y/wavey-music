@@ -1,6 +1,7 @@
 package com.royjunmauricio.litetone
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -104,6 +105,7 @@ private fun LiteToneApp(spotify: SpotifyController) {
     var selected by remember { mutableStateOf(0) }
     var playing by remember { mutableStateOf(false) }
     var showPlugins by remember { mutableStateOf(false) }
+    var showUpdate by remember { mutableStateOf(false) }
     val spotifyState by spotify.state.collectAsState()
     val context = LocalContext.current
     val nav = listOf(
@@ -154,6 +156,7 @@ private fun LiteToneApp(spotify: SpotifyController) {
                         onLogin = { context.startActivity(spotify.loginIntent()) },
                         onRefresh = { context.startActivity(spotify.loginIntent()) },
                         onPlugins = { showPlugins = true },
+                        onUpdate = { showUpdate = true },
                     )
                 }
             }
@@ -162,6 +165,15 @@ private fun LiteToneApp(spotify: SpotifyController) {
 
     if (showPlugins) {
         PluginManager(onDismiss = { showPlugins = false })
+    }
+    if (showUpdate) {
+        UpdateDialog(
+            onDismiss = { showUpdate = false },
+            onDownload = {
+                showUpdate = false
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/royjunmauricio04-a11y/wavey-music/releases/download/litetone-debug/app-debug.apk")))
+            },
+        )
     }
 }
 
@@ -266,6 +278,7 @@ private fun SettingsScreen(
     onLogin: () -> Unit,
     onRefresh: () -> Unit,
     onPlugins: () -> Unit,
+    onUpdate: () -> Unit,
 ) {
     LazyColumn(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
         item {
@@ -310,8 +323,31 @@ private fun SettingsScreen(
                     }
                 }
             }
+            Spacer(Modifier.height(12.dp))
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF243329)), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().clickable { onUpdate() }) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(18.dp)) {
+                    Icon(Icons.Default.Album, null, tint = Lime, modifier = Modifier.size(30.dp))
+                    Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                        Text("Download update", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Get the latest LiteTone APK from GitHub", color = Mist, fontSize = 13.sp)
+                    }
+                    Icon(Icons.Default.SkipNext, null, tint = Lime)
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun UpdateDialog(onDismiss: () -> Unit, onDownload: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Panel,
+        title = { Text("LiteTone update", color = Color.White, fontWeight = FontWeight.Bold) },
+        text = { Text("Download the latest APK from the official LiteTone GitHub release. Android will ask you to confirm the installation.", color = Mist) },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Later", color = Mist) } },
+        confirmButton = { TextButton(onClick = onDownload) { Text("Download update", color = Lime) } },
+    )
 }
 
 @Composable
