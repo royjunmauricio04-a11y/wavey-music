@@ -1,10 +1,13 @@
 import { COOKIE_NAME } from "@shared/const";
+import { z } from "zod";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router } from "./_core/trpc";
+import * as audius from "./audius";
+
+const GENRES = ["Electronic", "Hip-Hop/Rap", "Lo-Fi", "House", "Techno", "R&B/Soul", "Pop", "Rock", "Ambient"] as const;
 
 export const appRouter = router({
-    // if you need to use socket.io, read and register route in server/_core/index.ts, all api should start with '/api/' so that the gateway can route correctly
   system: systemRouter,
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),
@@ -17,12 +20,53 @@ export const appRouter = router({
     }),
   }),
 
-  // TODO: add feature routers here, e.g.
-  // todo: router({
-  //   list: protectedProcedure.query(({ ctx }) =>
-  //     db.getUserTodos(ctx.user.id)
-  //   ),
-  // }),
+  music: router({
+    genres: publicProcedure.query(() => GENRES),
+
+    trending: publicProcedure
+      .input(z.object({ time: z.enum(["week", "month", "year"]).default("week") }).optional())
+      .query(({ input }) => audius.trendingTracks({ time: input?.time ?? "week", limit: 40 })),
+
+    underground: publicProcedure.query(() => audius.undergroundTracks(24)),
+
+    trendingPlaylists: publicProcedure.query(() => audius.trendingPlaylists(12)),
+
+    genre: publicProcedure
+      .input(z.object({ genre: z.string().min(1).max(60) }))
+      .query(({ input }) => audius.trendingTracks({ genre: input.genre, time: "month", limit: 60 })),
+
+    search: publicProcedure
+      .input(z.object({ query: z.string().trim().max(120) }))
+      .query(({ input }) => {
+        if (!input.query) return { tracks: [], artists: [], playlists: [] };
+        return audius.searchAll(input.query);
+      }),
+
+    track: publicProcedure
+      .input(z.object({ id: z.string().min(1).max(64) }))
+      .query(({ input }) => audius.getTrack(input.id)),
+
+    artist: publicProcedure
+      .input(z.object({ id: z.string().min(1).max(64) }))
+      .query(async ({ input }) => {
+        const [artist, tracks, playlists] = await Promise.all([
+          audius.getArtist(input.id),
+          audius.artistTracks(input.id),
+          audius.artistPlaylists(input.id),
+        ]);
+        return { artist, tracks, playlists };
+      }),
+
+    playlist: publicProcedure
+      .input(z.object({ id: z.string().min(1).max(64) }))
+      .query(async ({ input }) => {
+        const [playlist, tracks] = await Promise.all([
+          audius.getPlaylist(input.id),
+          audius.playlistTracks(input.id),
+        ]);
+        return { playlist, tracks };
+      }),
+  }),
 });
 
 export type AppRouter = typeof appRouter;

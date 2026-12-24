@@ -1,0 +1,19 @@
+# Wavey Music — Requirements
+
+Wavey Music is an ad-free, Spotify/Spotube-style music streaming web app. All music is free, creator-uploaded content from the public Audius catalog (no login, no payment, full-length tracks — never 30-second previews).
+
+## Functional requirements
+
+1. **Home feed**: trending tracks (week/month), trending playlists, trending underground tracks, and genre/mood rows (Electronic, Hip-Hop/Rap, Lo-Fi, House, Techno, R&B/Soul, Pop, Rock, Ambient).
+2. **Search**: one query box returning tabs for Tracks, Artists, and Playlists with instant (debounced) results.
+3. **Detail pages**: Track info via player; Artist page (tracks + playlists, play-all); Playlist page (cover, owner, track list, play-all); Genre page.
+4. **Player (persistent)**: play/pause, next/previous, seek bar, volume/mute, shuffle, repeat (off / all / one), keyboard shortcuts (space, arrows), full-screen now-playing view with animated audio visualizer and large artwork, and a Lyrics placeholder that explains availability.
+5. **Queue**: side panel listing now playing + upcoming tracks, with play-now, remove, clear, and reorder (move up/down); "Play next" and "Add to queue" from any track menu.
+6. **Library** (stored in the browser): Liked songs, user-created playlists (create, rename, delete, add/remove tracks), recently played.
+7. **Downloads**: tracks marked downloadable by the artist can be downloaded and stored offline (IndexedDB); offline tracks play from local storage and are listed on a Downloads page.
+8. **Responsive layout**: Spotify-like shell (sidebar, main view, bottom player) that collapses to a mobile layout with bottom navigation.
+
+## Constraints
+
+- Music playback happens in the user's browser; no server-side audio hosting.
+- No accounts required; library data lives in the browser (localStorage + IndexedDB).

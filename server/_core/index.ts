@@ -5,6 +5,7 @@ import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerOAuthRoutes } from "./oauth";
 import { publicPlatformScript } from "./publicConfig";
 import { appRouter } from "../routers";
+import { getDownloadUrl, getStreamUrl } from "../audius";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 
@@ -19,6 +20,77 @@ async function startServer() {
     res.set("Cache-Control", "no-store").type("application/javascript").send(publicPlatformScript());
   });
   registerOAuthRoutes(app);
+  // Same-origin full-length audio stream (supports range requests for seeking)
+  app.get("/api/stream/:id", async (req, res) => {
+    try {
+      const id = String(req.params.id);
+      if (!/^[A-Za-z0-9]{1,64}$/.test(id)) {
+        res.status(400).json({ error: "Invalid track id" });
+        return;
+      }
+      const headers: Record<string, string> = {};
+      if (req.headers.range) headers.Range = String(req.headers.range);
+      const upstream = await fetch(await getStreamUrl(id), { headers, redirect: "follow" });
+      if (!upstream.ok && upstream.status !== 206) {
+        res.status(502).json({ error: "Stream unavailable" });
+        return;
+      }
+      res.status(upstream.status === 206 ? 206 : 200);
+      for (const h of ["content-type", "content-length", "content-range", "accept-ranges"]) {
+        const v = upstream.headers.get(h);
+        if (v) res.setHeader(h, v);
+      }
+      if (!upstream.headers.get("accept-ranges")) res.setHeader("Accept-Ranges", "bytes");
+      if (!upstream.body) {
+        res.end();
+        return;
+      }
+      const reader = upstream.body.getReader();
+      res.on("close", () => void reader.cancel().catch(() => undefined));
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!res.write(value)) await new Promise(r => res.once("drain", r));
+      }
+      res.end();
+    } catch (error) {
+      console.error("[Stream] failed", error);
+      if (!res.headersSent) res.status(502).json({ error: "Stream unavailable" });
+      else res.end();
+    }
+  });
+  // Streams a downloadable track's original file so the browser can save it offline
+  app.get("/api/download/:id", async (req, res) => {
+    try {
+      const id = String(req.params.id);
+      if (!/^[A-Za-z0-9]{1,64}$/.test(id)) {
+        res.status(400).json({ error: "Invalid track id" });
+        return;
+      }
+      const upstream = await fetch(await getDownloadUrl(id), { redirect: "follow" });
+      if (!upstream.ok || !upstream.body) {
+        res.status(502).json({ error: "Download unavailable" });
+        return;
+      }
+      const type = upstream.headers.get("content-type") || "audio/mpeg";
+      const length = upstream.headers.get("content-length");
+      res.setHeader("Content-Type", type);
+      if (length) res.setHeader("Content-Length", length);
+      res.setHeader("Content-Disposition", `attachment; filename="wavey-${id}"`);
+      const reader = upstream.body.getReader();
+      req.on("close", () => void reader.cancel().catch(() => undefined));
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        res.write(value);
+      }
+      res.end();
+    } catch (error) {
+      console.error("[Download] failed", error);
+      if (!res.headersSent) res.status(502).json({ error: "Download unavailable" });
+      else res.end();
+    }
+  });
   // tRPC API
   app.use(
     "/api/trpc",
