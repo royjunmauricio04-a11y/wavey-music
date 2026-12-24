@@ -23,3 +23,13 @@ Wavey Music is an ad-free, Spotify/Spotube-style music streaming web app. All mu
 9. **Login (optional)**: Manus login works today; Google login is wired (`startLogin("google")`) but can only be enabled on a paid plan (platform `requires_membership`). Library features work without login.
 10. **Cloud sync**: signed-in users' liked songs, playlists and recently played are stored in the `user_libraries` table (one JSON document per user) and merged with the device copy on login; a different account on the same device replaces the local copy with its cloud copy.
 11. **Installable Android app (PWA)**: manifest, maskable icons and a shell service worker make Wavey installable via Chrome's "Install app" / "Add to Home screen".
+
+## LiteTone Android direction
+
+LiteTone is the focused native Android product built around the existing Wavey backend. It uses the Spotube-style provider idea without copying Spotube's branding, screens, or implementation.
+
+12. **Original design**: dark charcoal surfaces, mint-lime accent, rounded album cards, compact bottom player, and a clean four-tab navigation: Home, Search, Library, and Settings.
+13. **Core features only**: Spotify account metadata/library sync, search, artist/album/playlist pages, liked songs, personal playlists, queue, shuffle/repeat, lyrics when available, and full-length playback through configured audio providers.
+14. **No AI features**: LiteTone does not include AI recommendations, chat, generation, or other AI-powered product features.
+15. **Provider plugins**: Metadata, Audio, Lyrics, and Scrobble providers are separate modules. Spotify supplies account/catalog metadata; Audius and Jamendo supply open music; other audio providers require their own legal and technical integration.
+16. **Android delivery**: a native LiteTone project and GitHub Actions workflow will produce a real installable APK; the existing backend, database, and GitHub repository remain preserved.
