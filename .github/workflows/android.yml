@@ -1,5 +1,8 @@
 name: Build LiteTone Android APK
 
+permissions:
+  contents: write
+
 on:
   workflow_dispatch:
   push:
@@ -27,9 +30,13 @@ jobs:
           gradle-version: "8.9"
       - name: Build debug APK
         run: gradle :app:assembleDebug --stacktrace
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - name: Publish APK to GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
-          name: LiteTone-debug-apk
-          path: android-app/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+          tag_name: litetone-debug
+          name: LiteTone Debug APK
+          prerelease: true
+          make_latest: false
+          target_commitish: ${{ github.sha }}
+          files: android-app/app/build/outputs/apk/debug/app-debug.apk
+          overwrite_files: true
