@@ -12,7 +12,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.GET
 import retrofit2.http.Query
 
-private data class LrcResponse(
+data class LrcResponse(
     @SerializedName("syncedLyrics") val syncedLyrics: String?,
     @SerializedName("plainLyrics") val plainLyrics: String?,
 )
@@ -38,23 +38,28 @@ class LrclibLyricsProvider(
     override val displayName: String = "LRCLIB"
     override val capabilities = ProviderCapabilities(search = true, syncedLyrics = true)
 
-    override suspend fun lyricsFor(track: LiteTrack): ProviderResult<LyricsDocument?> = try {
-        val response = api.get(
-            trackName = track.title,
-            artistName = track.artists.firstOrNull().orEmpty(),
-            albumName = track.albumTitle,
-            durationSeconds = track.durationMs?.div(1000)?.toInt(),
-        )
-        if (response == null) return ProviderResult.Success(null)
-        ProviderResult.Success(
-            LyricsDocument(
-                trackId = track.id,
-                syncedLines = parseLrc(response.syncedLyrics.orEmpty()),
-                plainText = response.plainLyrics?.takeIf { it.isNotBlank() },
-            ),
-        )
-    } catch (error: Exception) {
-        ProviderResult.Failure("Lyrics request failed", error)
+    override suspend fun lyricsFor(track: LiteTrack): ProviderResult<LyricsDocument?> {
+        return try {
+            val response = api.get(
+                trackName = track.title,
+                artistName = track.artists.firstOrNull().orEmpty(),
+                albumName = track.albumTitle,
+                durationSeconds = track.durationMs?.div(1000)?.toInt(),
+            )
+            if (response == null) {
+                ProviderResult.Success(null)
+            } else {
+                ProviderResult.Success(
+                    LyricsDocument(
+                        trackId = track.id,
+                        syncedLines = parseLrc(response.syncedLyrics.orEmpty()),
+                        plainText = response.plainLyrics?.takeIf { it.isNotBlank() },
+                    ),
+                )
+            }
+        } catch (error: Exception) {
+            ProviderResult.Failure("Lyrics request failed", error)
+        }
     }
 }
 
@@ -72,4 +77,4 @@ fun parseLrc(source: String): List<LyricLine> = source.lineSequence().mapNotNull
         else -> 0L
     }
     LyricLine((minutes * 60_000L) + (seconds * 1_000L) + fractionMs, match.groupValues[4].trim())
-}.sortedBy { it.startMs }
+}.sortedBy { it.startMs }.toList()
