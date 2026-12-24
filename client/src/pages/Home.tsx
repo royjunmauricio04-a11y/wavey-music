@@ -23,6 +23,7 @@ export default function Home() {
   const player = usePlayer();
   const { recent } = useLibrary();
   const [range, setRange] = useState<"week" | "month">("week");
+  const latest = trpc.music.latest.useQuery();
   const trending = trpc.music.trending.useQuery({ time: range });
   const playlists = trpc.music.trendingPlaylists.useQuery();
   const underground = trpc.music.underground.useQuery();
@@ -71,6 +72,14 @@ export default function Home() {
           );
         })}
       </div>
+
+      {/* Latest releases */}
+      <SectionRow title="Latest releases" subtitle="New uploads from Audius artists">
+        {latest.isLoading && <CardSkeletonRow count={5} />}
+        {latest.data?.map(track => (
+          <TrackCard key={track.id} track={track} tracks={latest.data ?? []} context="Latest releases" />
+        ))}
+      </SectionRow>
 
       {/* Trending tracks */}
       <section className="mb-10">

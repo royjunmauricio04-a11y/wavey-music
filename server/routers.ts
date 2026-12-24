@@ -38,6 +38,8 @@ export const appRouter = router({
       .input(z.object({ time: z.enum(["week", "month", "year"]).default("week") }).optional())
       .query(({ input }) => audius.trendingTracks({ time: input?.time ?? "week", limit: 40 })),
 
+    latest: publicProcedure.query(() => audius.latestTracks({ limit: 40 })),
+
     underground: publicProcedure.query(() => audius.undergroundTracks(24)),
 
     trendingPlaylists: publicProcedure.query(() => audius.trendingPlaylists(12)),

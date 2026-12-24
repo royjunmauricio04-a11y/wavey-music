@@ -220,6 +220,14 @@ export async function trendingTracks(opts: { genre?: string; time?: "week" | "mo
   return dedupeTracks(body.data.map(normTrack));
 }
 
+export async function latestTracks(opts: { genre?: string; limit?: number } = {}) {
+  const body = await audiusGet<List<RawTrack>>("/tracks/latest", {
+    genre: opts.genre,
+    limit: opts.limit ?? 40,
+  });
+  return dedupeTracks(body.data.map(normTrack));
+}
+
 export async function undergroundTracks(limit = 30) {
   const body = await audiusGet<List<RawTrack>>("/tracks/trending/underground", { limit });
   return dedupeTracks(body.data.map(normTrack));
