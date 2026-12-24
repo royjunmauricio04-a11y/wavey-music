@@ -63,6 +63,12 @@ LiteTone is a native Kotlin/Jetpack Compose Android client in `android-app/`. Th
 
 Every provider is independently replaceable and must declare its category, capabilities, authentication requirement, and legal playback/download constraints. Spotify supplies account and catalog metadata; the Spotify Web API does not provide unrestricted song audio streams. Until a separate legal audio implementation is selected, LiteTone must report playback as unavailable rather than fabricate a match or bypass Spotify restrictions.
 
+### Native plugin runtime boundary
+
+LiteTone now has a native plugin registry boundary in `core/provider/PluginRuntime.kt`. It stores trusted manifests, API compatibility, enable state, provider categories, capabilities, source format, and license metadata in app preferences. Built-in Kotlin adapters may be active; downloaded code is not class-loaded automatically.
+
+The Sonic Liberation Spotify project is registered as a compatibility-test reference only. Its `.smplug` package targets Spotube's Zipline plugin host, declares metadata/scrobbling abilities, and is not an Android library that LiteTone can execute directly. The current UI therefore reports it as incompatible or requiring a reviewed native adapter instead of falsely marking it installed. Any future port must preserve its AGPL-3.0-or-later notices and must not extract restricted Spotify audio or bypass Spotify account/Premium restrictions.
+
 ### Playback and lyrics behavior
 
 The player is ad-free at the LiteTone application layer. It uses Spotify-supported playback controls where available, but it does not extract or proxy restricted Spotify audio. Lyrics use a synced timeline when an LRC result is available, with a Plain mode and a clear unavailable state otherwise.

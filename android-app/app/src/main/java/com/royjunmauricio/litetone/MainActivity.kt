@@ -64,6 +64,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
 import com.royjunmauricio.litetone.data.spotify.SpotifyController
 import com.royjunmauricio.litetone.data.spotify.SpotifyUiState
+import com.royjunmauricio.litetone.core.provider.PluginInstallState
+import com.royjunmauricio.litetone.core.provider.PluginRuntime
 import kotlinx.coroutines.launch
 
 private val Ink = Color(0xFF0C0F12)
@@ -73,8 +75,6 @@ private val Lime = Color(0xFFB9F227)
 private val Mist = Color(0xFFB5BEC7)
 
 private data class NavItem(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
-private data class Plugin(val group: String, val name: String, val detail: String, val color: Color)
-
 class MainActivity : ComponentActivity() {
     private lateinit var spotify: SpotifyController
 
@@ -164,7 +164,10 @@ private fun LiteToneApp(spotify: SpotifyController) {
     }
 
     if (showPlugins) {
-        PluginManager(onDismiss = { showPlugins = false })
+        PluginManager(
+            runtime = remember { PluginRuntime(context) },
+            onDismiss = { showPlugins = false },
+        )
     }
     if (showUpdate) {
         UpdateDialog(
@@ -352,34 +355,58 @@ private fun UpdateDialog(onDismiss: () -> Unit, onDownload: () -> Unit) {
 }
 
 @Composable
-private fun PluginManager(onDismiss: () -> Unit) {
-    val plugins = listOf(
-        Plugin("Metadata", "Spotify", "Songs, albums, artists and search", Color(0xFF58D46F)),
-        Plugin("Audio", "Spotify playback", "Uses Spotify-supported playback controls", Color(0xFF6B73FF)),
-        Plugin("Lyrics", "LRCLIB", "Synced lyrics when available", Color(0xFFE2AD5B)),
-        Plugin("Scrobble", "None", "Listening history", Color(0xFFB576D6)),
-    )
+private fun PluginManager(runtime: PluginRuntime, onDismiss: () -> Unit) {
+    var refreshKey by remember { mutableStateOf(0) }
+    val plugins = remember(refreshKey) { runtime.availablePlugins() }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Panel,
         title = { Text("Plugin Manager", color = Color.White, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Choose how LiteTone discovers and plays music.", color = Mist, fontSize = 13.sp)
+                Text("Native adapters only. LiteTone will not execute an untrusted .smplug file.", color = Mist, fontSize = 13.sp)
                 plugins.forEach { plugin ->
+                    val accent = if (plugin.isRunnable) Lime else Color(0xFFE2AD5B)
                     Surface(color = PanelSoft, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(12.dp)) {
-                            Box(Modifier.size(38.dp).background(plugin.color, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(38.dp).background(accent, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
                                 Icon(Icons.Default.MusicNote, null, tint = Color.White)
                             }
-                            Column(Modifier.padding(start = 12.dp)) {
-                                Text(plugin.group, color = Mist, fontSize = 12.sp)
+                            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                Text(plugin.categories.joinToString(" · "), color = Mist, fontSize = 12.sp)
                                 Text(plugin.name, color = Color.White, fontWeight = FontWeight.Bold)
-                                Text(plugin.detail, color = Mist, fontSize = 11.sp)
+                                Text(
+                                    when (plugin.installState) {
+                                        PluginInstallState.BUILT_IN, PluginInstallState.ENABLED -> "Active native adapter"
+                                        PluginInstallState.DISABLED -> "Disabled"
+                                        PluginInstallState.INCOMPATIBLE -> "Spotube .smplug — not loadable here"
+                                        PluginInstallState.REQUIRES_NATIVE_ADAPTER -> "Registered reference — native port required"
+                                    },
+                                    color = Mist,
+                                    fontSize = 11.sp,
+                                )
+                                if (!plugin.isBuiltIn) {
+                                    Text("AGPL-3.0-or-later · ${plugin.sourceFormat}", color = Mist, fontSize = 10.sp)
+                                }
+                            }
+                            if (plugin.isBuiltIn) {
+                                Text("Built-in", color = Lime, fontSize = 11.sp)
+                            } else {
+                                TextButton(onClick = {
+                                    runtime.setEnabled(plugin.id, !runtime.isEnabled(plugin.id))
+                                    refreshKey++
+                                }) {
+                                    Text(if (runtime.isEnabled(plugin.id)) "Remove" else "Add", color = accent)
+                                }
                             }
                         }
                     }
                 }
+                Text(
+                    "Sonic Liberation is added as a compatibility test entry only. It uses Spotube Zipline APIs and cannot run until a reviewed LiteTone-native adapter or compatible runtime is implemented.",
+                    color = Mist,
+                    fontSize = 11.sp,
+                )
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Done", color = Lime) } },
