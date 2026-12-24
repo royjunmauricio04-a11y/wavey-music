@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -119,13 +120,24 @@ private fun LiteToneApp(spotify: SpotifyController) {
                 bottomBar = {
                     Column {
                         MiniPlayer(playing, { playing = !playing })
-                        NavigationBar(containerColor = Panel, modifier = Modifier.navigationBarsPadding()) {
+                        NavigationBar(
+                            containerColor = Color(0xFF111519),
+                            tonalElevation = 0.dp,
+                            modifier = Modifier.navigationBarsPadding(),
+                        ) {
                             nav.forEachIndexed { index, item ->
                                 NavigationBarItem(
                                     selected = selected == index,
                                     onClick = { selected = index },
                                     icon = { Icon(item.icon, contentDescription = item.label) },
                                     label = { Text(item.label, fontSize = 11.sp) },
+                                    colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
+                                        selectedIconColor = Ink,
+                                        selectedTextColor = Lime,
+                                        indicatorColor = Lime,
+                                        unselectedIconColor = Mist,
+                                        unselectedTextColor = Mist,
+                                    ),
                                 )
                             }
                         }
@@ -155,20 +167,26 @@ private fun LiteToneApp(spotify: SpotifyController) {
 
 @Composable
 private fun HomeScreen(padding: androidx.compose.foundation.layout.PaddingValues, playing: Boolean, onPlay: () -> Unit) {
-    LazyColumn(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
+    LazyColumn(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF17211C), Ink), endY = 720f)).padding(padding).padding(horizontal = 20.dp)) {
         item {
-            Spacer(Modifier.height(26.dp))
-            Text("LITETONE", color = Lime, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
-            Text("Find your next sound.", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-            Text("A calmer way to listen.", color = Mist, fontSize = 15.sp)
+            Spacer(Modifier.height(20.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.weight(1f)) {
+                    Text("Good evening", color = Mist, fontSize = 13.sp)
+                    Text("Your daily mix", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
+                }
+                Box(Modifier.size(42.dp).background(Lime.copy(alpha = 0.16f), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Person, null, tint = Lime)
+                }
+            }
             Spacer(Modifier.height(24.dp))
-            SectionTitle("Made for your day", "Fresh picks from your providers")
+            SectionTitle("Made for you", "A calmer way to listen")
             Spacer(Modifier.height(12.dp))
         }
-        item { FeatureCard("New releases", "Open music from independent artists", Lime, Icons.Default.MusicNote, onPlay) }
-        item { Spacer(Modifier.height(22.dp)); SectionTitle("Your rotation", "Saved and recently played") }
+        item { FeatureCard("Your daily mix", "Fresh picks for every moment", Lime, Icons.Default.MusicNote, onPlay) }
+        item { Spacer(Modifier.height(26.dp)); SectionTitle("Jump back in", "Saved and recently played") }
         items(listOf("Late Night Drive", "Soft Focus", "Weekend Finds")) { title -> TrackRow(title, "LiteTone selection", onPlay) }
-        item { Spacer(Modifier.height(24.dp)); SectionTitle("Popular songs", "Played most by listeners") }
+        item { Spacer(Modifier.height(24.dp)); SectionTitle("Made for your mood", "Hand-picked listening") }
         items(listOf("Golden Hour", "Afterglow", "Quiet Motion")) { title -> TrackRow(title, "Open music provider", onPlay) }
         item { Spacer(Modifier.height(28.dp)) }
     }
