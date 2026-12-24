@@ -7,6 +7,7 @@ import { Download, Heart, Home, Library, ListMusic, Plus, Search } from "lucide-
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { Logo } from "./Logo";
+import { AccountButton } from "./Account";
 import { NowPlaying } from "./NowPlaying";
 import { PlayerBar } from "./PlayerBar";
 import { QueuePanel } from "./QueuePanel";
@@ -110,6 +111,9 @@ function Sidebar() {
         <p className="px-2 pt-3 text-[11px] leading-relaxed text-muted-foreground/60">
           Free, full-length music from independent artists on Audius. No ads. Ever.
         </p>
+        <div className="mt-3 border-t border-border pt-3">
+          <AccountButton syncState={library.syncState} />
+        </div>
       </div>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
@@ -242,6 +246,12 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <ListMusic className="h-4 w-4 text-wave" />
                 {player.current ? "Now playing" : "Player"}
               </button>
+            </div>
+            <div className="mx-4 mb-2 flex items-center justify-between rounded-xl bg-sidebar px-2 py-1.5 lg:hidden">
+              <span className="pl-1 text-xs font-semibold text-muted-foreground">Your account</span>
+              <div className="w-44">
+                <AccountButton syncState={library.syncState} />
+              </div>
             </div>
             {showHint && !player.current && (
               <div className="mx-auto mt-2 max-w-5xl px-4">

@@ -2,8 +2,9 @@ import { COOKIE_NAME } from "@shared/const";
 import { z } from "zod";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
-import { publicProcedure, router } from "./_core/trpc";
+import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import * as audius from "./audius";
+import { getLibrary, librarySchema, saveLibrary } from "./library";
 
 const GENRES = ["Electronic", "Hip-Hop/Rap", "Lo-Fi", "House", "Techno", "R&B/Soul", "Pop", "Rock", "Ambient"] as const;
 
@@ -18,6 +19,16 @@ export const appRouter = router({
         success: true,
       } as const;
     }),
+  }),
+
+  library: router({
+    get: protectedProcedure.query(async ({ ctx }) => getLibrary(ctx.user.id)),
+    save: protectedProcedure
+      .input(librarySchema)
+      .mutation(async ({ ctx, input }) => {
+        const revision = await saveLibrary(ctx.user.id, input);
+        return { revision, savedAt: Date.now() };
+      }),
   }),
 
   music: router({

@@ -1,4 +1,4 @@
-import { int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import { int, json, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
 
 /**
  * Core user table backing auth flow.
@@ -27,4 +27,14 @@ export const users = mysqlTable("users", {
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
-// TODO: Add your tables here
+/**
+ * A signed-in user's cloud-synced library (liked songs, playlists, recently played).
+ * Stored as one JSON document per user; `revision` increments on every save so a
+ * stale tab cannot silently overwrite newer data.
+ */
+export const userLibraries = mysqlTable("user_libraries", {
+  userId: int("userId").primaryKey(),
+  data: json("data").notNull(),
+  revision: int("revision").default(1).notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});

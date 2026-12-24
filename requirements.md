@@ -17,3 +17,9 @@ Wavey Music is an ad-free, Spotify/Spotube-style music streaming web app. All mu
 
 - Music playback happens in the user's browser; no server-side audio hosting.
 - No accounts required; library data lives in the browser (localStorage + IndexedDB).
+
+## Accounts and install
+
+9. **Login (optional)**: Manus login works today; Google login is wired (`startLogin("google")`) but can only be enabled on a paid plan (platform `requires_membership`). Library features work without login.
+10. **Cloud sync**: signed-in users' liked songs, playlists and recently played are stored in the `user_libraries` table (one JSON document per user) and merged with the device copy on login; a different account on the same device replaces the local copy with its cloud copy.
+11. **Installable Android app (PWA)**: manifest, maskable icons and a shell service worker make Wavey installable via Chrome's "Install app" / "Add to Home screen".

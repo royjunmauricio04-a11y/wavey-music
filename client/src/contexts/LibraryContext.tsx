@@ -1,8 +1,11 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { nanoid } from "nanoid";
 import type { Track } from "@/lib/music";
 import { fetchTrackFile, listDownloads, removeDownload, saveDownload, type DownloadRecord } from "@/lib/offline";
+import { trpc } from "@/lib/trpc";
+import { mergeLibraries, type LibraryData } from "@shared/library";
+import type { SyncState } from "@/components/wavey/Account";
 
 export interface UserPlaylist {
   id: string;
@@ -25,6 +28,7 @@ interface LibraryValue {
   removeFromPlaylist: (id: string, trackId: string) => void;
   recent: Track[];
   addRecent: (track: Track) => void;
+  syncState: SyncState;
 }
 
 interface DownloadsValue {
@@ -52,6 +56,16 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const [liked, setLiked] = useState<Record<string, Track>>(() => load("wavey:liked", {}));
   const [playlists, setPlaylists] = useState<UserPlaylist[]>(() => load("wavey:playlists", []));
   const [recent, setRecent] = useState<Track[]>(() => load("wavey:recent", []));
+  const [syncState, setSyncState] = useState<SyncState>("local");
+  const me = trpc.auth.me.useQuery(undefined, { retry: false, refetchOnWindowFocus: false });
+  const saveMutation = trpc.library.save.useMutation();
+  const utils = trpc.useUtils();
+  const trpcClientLibrary = {
+    get: { fetch: () => utils.library.get.fetch() },
+    save: { mutate: (data: LibraryData) => saveMutation.mutateAsync(data) },
+  };
+  const syncLoadedFor = useRef<number | null>(null);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [downloads, setDownloads] = useState<DownloadRecord[]>([]);
   const [active, setActive] = useState<Record<string, boolean>>({});
@@ -64,6 +78,73 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     listDownloads().then(setDownloads).catch(() => undefined);
   }, []);
+
+  // Cloud sync: on login, merge this device's library with the account's copy, then keep saving.
+  const userId = me.data?.id ?? null;
+  useEffect(() => {
+    if (!userId) {
+      setSyncState("local");
+      syncLoadedFor.current = null;
+      return;
+    }
+    let cancelled = false;
+    setSyncState("syncing");
+    (async () => {
+      try {
+        const remote = await trpcClientLibrary.get.fetch();
+        if (cancelled) return;
+        const local: LibraryData = { liked, playlists, recent };
+        const owner = localStorage.getItem("wavey:syncOwner");
+        let merged: LibraryData;
+        if (!remote) {
+          merged = local;
+        } else if (owner && owner !== String(userId)) {
+          // A different account used this device before: its cloud library replaces the local one.
+          merged = remote.data;
+        } else {
+          merged = mergeLibraries(local, remote.data);
+        }
+        setLiked(merged.liked);
+        setPlaylists(merged.playlists);
+        setRecent(merged.recent);
+        localStorage.setItem("wavey:syncOwner", String(userId));
+        syncLoadedFor.current = userId;
+        const needsSave =
+          !remote ||
+          JSON.stringify(merged.liked) !== JSON.stringify(remote.data.liked) ||
+          JSON.stringify(merged.playlists) !== JSON.stringify(remote.data.playlists);
+        if (needsSave) {
+          await trpcClientLibrary.save.mutate(merged);
+        }
+        if (!cancelled) setSyncState("synced");
+      } catch {
+        if (!cancelled) setSyncState("error");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
+
+  // Debounced save after any change while signed in.
+  const snapshot = useRef({ liked, playlists, recent });
+  useEffect(() => {
+    snapshot.current = { liked, playlists, recent };
+    if (!userId || syncLoadedFor.current !== userId) return;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    setSyncState(s => (s === "synced" || s === "local" ? "saving" : s));
+    saveTimer.current = setTimeout(() => {
+      trpcClientLibrary.save
+        .mutate(snapshot.current)
+        .then(() => setSyncState("synced"))
+        .catch(() => setSyncState("error"));
+    }, 1500);
+    return () => {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liked, playlists, recent, userId]);
 
   const isLiked = useCallback((id: string) => Boolean(liked[id]), [liked]);
 
@@ -198,8 +279,9 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       removeFromPlaylist,
       recent,
       addRecent,
+      syncState,
     }),
-    [liked, isLiked, toggleLike, playlists, createPlaylist, renamePlaylist, deletePlaylist, addToPlaylist, removeFromPlaylist, recent, addRecent],
+    [liked, isLiked, toggleLike, playlists, createPlaylist, renamePlaylist, deletePlaylist, addToPlaylist, removeFromPlaylist, recent, addRecent, syncState],
   );
 
   const downloadsValue = useMemo<DownloadsValue>(
